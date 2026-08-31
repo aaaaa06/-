@@ -1,0 +1,1259 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEON SURVIVOR</title>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&display=swap');
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+}
+
+body {
+    overflow: hidden;
+    background: #03040b;
+    color: white;
+    font-family: 'Orbitron', Arial, sans-serif;
+}
+
+canvas {
+    display: block;
+    position: fixed;
+    inset: 0;
+}
+
+/* UI */
+
+#ui {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 5;
+}
+
+.top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 22px 28px;
+}
+
+.logo {
+    color: #00f6ff;
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: 3px;
+    text-shadow:
+        0 0 8px #00f6ff,
+        0 0 25px #00f6ff;
+}
+
+.stats {
+    display: flex;
+    gap: 14px;
+}
+
+.stat {
+    min-width: 120px;
+    padding: 10px 15px;
+    background: rgba(4, 12, 28, .7);
+    border: 1px solid rgba(0, 246, 255, .35);
+    border-radius: 8px;
+    text-align: center;
+    backdrop-filter: blur(8px);
+}
+
+.stat small {
+    display: block;
+    color: #6e91aa;
+    font-size: 9px;
+    margin-bottom: 3px;
+}
+
+.stat strong {
+    color: #fff;
+    font-size: 17px;
+}
+
+/* HP */
+
+.hp-wrap {
+    position: absolute;
+    left: 28px;
+    bottom: 25px;
+    width: 230px;
+}
+
+.hp-label {
+    color: #6e91aa;
+    font-size: 10px;
+    margin-bottom: 6px;
+}
+
+.hp {
+    width: 100%;
+    height: 10px;
+    background: #111827;
+    border: 1px solid #334155;
+    border-radius: 20px;
+    overflow: hidden;
+}
+
+.hp-bar {
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, #00ff9d, #00f6ff);
+    box-shadow: 0 0 12px #00f6ff;
+    transition: width .2s;
+}
+
+/* center message */
+
+#message {
+    position: absolute;
+    top: 45%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    width: 90%;
+    pointer-events: auto;
+}
+
+#message h1 {
+    color: #00f6ff;
+    font-size: clamp(38px, 7vw, 80px);
+    letter-spacing: 8px;
+    text-shadow:
+        0 0 10px #00f6ff,
+        0 0 40px #008cff;
+}
+
+#message p {
+    margin-top: 18px;
+    color: #9fb4c7;
+    font-size: 13px;
+    letter-spacing: 2px;
+}
+
+.btn {
+    margin-top: 30px;
+    padding: 14px 35px;
+    background: transparent;
+    color: #00f6ff;
+    border: 1px solid #00f6ff;
+    border-radius: 5px;
+    font-family: inherit;
+    font-weight: 700;
+    letter-spacing: 2px;
+    cursor: pointer;
+    box-shadow:
+        inset 0 0 15px rgba(0,246,255,.1),
+        0 0 15px rgba(0,246,255,.2);
+    transition: .2s;
+    pointer-events: auto;
+}
+
+.btn:hover {
+    background: #00f6ff;
+    color: #02050c;
+    box-shadow: 0 0 30px #00f6ff;
+}
+
+.hidden {
+    display: none !important;
+}
+
+/* combo */
+
+#combo {
+    position: absolute;
+    top: 120px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: #ffdf00;
+    font-size: 18px;
+    text-shadow: 0 0 15px #ffdf00;
+    opacity: 0;
+    transition: .2s;
+}
+
+/* mobile controls */
+
+.controls {
+    display: none;
+    position: absolute;
+    bottom: 25px;
+    right: 25px;
+    width: 150px;
+    height: 150px;
+}
+
+.control {
+    position: absolute;
+    width: 48px;
+    height: 48px;
+    border: 1px solid #00f6ff;
+    border-radius: 10px;
+    background: rgba(0, 246, 255, .08);
+    color: #00f6ff;
+    font-size: 20px;
+}
+
+.up { left: 51px; top: 0; }
+.left { left: 0; top: 51px; }
+.right { right: 0; top: 51px; }
+.down { left: 51px; bottom: 0; }
+
+@media(max-width: 700px) {
+    .stats {
+        gap: 5px;
+    }
+
+    .stat {
+        min-width: 75px;
+        padding: 7px;
+    }
+
+    .stat strong {
+        font-size: 12px;
+    }
+
+    .logo {
+        font-size: 14px;
+    }
+
+    .controls {
+        display: block;
+    }
+
+    .hp-wrap {
+        bottom: 40px;
+        width: 150px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="game"></canvas>
+
+<div id="ui">
+
+    <div class="top">
+
+        <div class="logo">
+            NEON SURVIVOR
+        </div>
+
+        <div class="stats">
+
+            <div class="stat">
+                <small>SCORE</small>
+                <strong id="score">0</strong>
+            </div>
+
+            <div class="stat">
+                <small>LEVEL</small>
+                <strong id="level">1</strong>
+            </div>
+
+            <div class="stat">
+                <small>BEST</small>
+                <strong id="best">0</strong>
+            </div>
+
+        </div>
+
+    </div>
+
+    <div id="combo">
+        COMBO x<span id="comboNumber">1</span>
+    </div>
+
+    <div class="hp-wrap">
+
+        <div class="hp-label">
+            SHIELD ENERGY
+        </div>
+
+        <div class="hp">
+            <div id="hpBar" class="hp-bar"></div>
+        </div>
+
+    </div>
+
+    <div id="message">
+
+        <h1>NEON<br>SURVIVOR</h1>
+
+        <p>
+            SURVIVE THE STORM · COLLECT THE CORES · BREAK THE RECORD
+        </p>
+
+        <button id="startBtn" class="btn">
+            START MISSION
+        </button>
+
+    </div>
+
+    <div class="controls">
+
+        <button class="control up" data-key="ArrowUp">▲</button>
+        <button class="control left" data-key="ArrowLeft">◀</button>
+        <button class="control right" data-key="ArrowRight">▶</button>
+        <button class="control down" data-key="ArrowDown">▼</button>
+
+    </div>
+
+</div>
+
+<script>
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let W, H;
+
+function resize() {
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+}
+
+window.addEventListener("resize", resize);
+resize();
+
+
+/* -------------------------
+   GAME STATE
+------------------------- */
+
+let gameRunning = false;
+let score = 0;
+let best = Number(localStorage.getItem("neonBest")) || 0;
+let level = 1;
+let hp = 100;
+let combo = 1;
+let comboTimer = 0;
+let gameTime = 0;
+
+document.getElementById("best").textContent = best;
+
+
+/* -------------------------
+   PLAYER
+------------------------- */
+
+const player = {
+    x: 0,
+    y: 0,
+    radius: 15,
+    speed: 5,
+    angle: 0,
+    invincible: 0
+};
+
+
+/* -------------------------
+   OBJECTS
+------------------------- */
+
+let stars = [];
+let meteors = [];
+let cores = [];
+let particles = [];
+
+
+/* -------------------------
+   INPUT
+------------------------- */
+
+const keys = {};
+
+window.addEventListener("keydown", e => {
+
+    keys[e.key] = true;
+
+    if (
+        ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "]
+        .includes(e.key)
+    ) {
+        e.preventDefault();
+    }
+
+});
+
+window.addEventListener("keyup", e => {
+    keys[e.key] = false;
+});
+
+
+document.querySelectorAll(".control").forEach(button => {
+
+    const key = button.dataset.key;
+
+    button.addEventListener("touchstart", e => {
+        e.preventDefault();
+        keys[key] = true;
+    });
+
+    button.addEventListener("touchend", e => {
+        e.preventDefault();
+        keys[key] = false;
+    });
+
+});
+
+
+/* -------------------------
+   START
+------------------------- */
+
+document.getElementById("startBtn").addEventListener("click", startGame);
+
+function startGame() {
+
+    gameRunning = true;
+
+    score = 0;
+    level = 1;
+    hp = 100;
+    combo = 1;
+    comboTimer = 0;
+    gameTime = 0;
+
+    meteors = [];
+    cores = [];
+    particles = [];
+
+    player.x = W / 2;
+    player.y = H / 2;
+    player.invincible = 0;
+
+    createStars();
+
+    document.getElementById("message").classList.add("hidden");
+
+    updateUI();
+
+}
+
+
+/* -------------------------
+   STARS
+------------------------- */
+
+function createStars() {
+
+    stars = [];
+
+    for (let i = 0; i < 180; i++) {
+
+        stars.push({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            size: Math.random() * 2 + .5,
+            speed: Math.random() * 2 + .5,
+            alpha: Math.random()
+        });
+
+    }
+
+}
+
+
+/* -------------------------
+   METEORS
+------------------------- */
+
+function createMeteor() {
+
+    const side = Math.floor(Math.random() * 4);
+
+    let x, y;
+
+    if (side === 0) {
+        x = Math.random() * W;
+        y = -40;
+    }
+
+    if (side === 1) {
+        x = W + 40;
+        y = Math.random() * H;
+    }
+
+    if (side === 2) {
+        x = Math.random() * W;
+        y = H + 40;
+    }
+
+    if (side === 3) {
+        x = -40;
+        y = Math.random() * H;
+    }
+
+    const angle = Math.atan2(
+        player.y - y,
+        player.x - x
+    );
+
+    const speed =
+        1.5 +
+        Math.random() * 2 +
+        level * .12;
+
+    meteors.push({
+
+        x,
+        y,
+
+        radius:
+            9 + Math.random() * 15,
+
+        speed,
+
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+
+        rotation: Math.random() * 6,
+
+        color: Math.random() > .5
+            ? "#ff3b81"
+            : "#ff6b35"
+
+    });
+
+}
+
+
+/* -------------------------
+   ENERGY CORE
+------------------------- */
+
+function createCore() {
+
+    cores.push({
+
+        x: 60 + Math.random() * (W - 120),
+        y: 100 + Math.random() * (H - 180),
+
+        radius: 8,
+
+        life: 500
+
+    });
+
+}
+
+
+/* -------------------------
+   PARTICLES
+------------------------- */
+
+function explode(x, y, color, amount = 15) {
+
+    for (let i = 0; i < amount; i++) {
+
+        const angle =
+            Math.random() * Math.PI * 2;
+
+        const speed =
+            Math.random() * 4 + 1;
+
+        particles.push({
+
+            x,
+            y,
+
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+
+            life: 1,
+
+            size: Math.random() * 3 + 1,
+
+            color
+
+        });
+
+    }
+
+}
+
+
+/* -------------------------
+   UPDATE
+------------------------- */
+
+function update() {
+
+    if (!gameRunning) return;
+
+    gameTime++;
+
+    level =
+        1 +
+        Math.floor(gameTime / 900);
+
+    /* movement */
+
+    let dx = 0;
+    let dy = 0;
+
+    if (keys["ArrowUp"] || keys["w"] || keys["W"])
+        dy--;
+
+    if (keys["ArrowDown"] || keys["s"] || keys["S"])
+        dy++;
+
+    if (keys["ArrowLeft"] || keys["a"] || keys["A"])
+        dx--;
+
+    if (keys["ArrowRight"] || keys["d"] || keys["D"])
+        dx++;
+
+    if (dx !== 0 || dy !== 0) {
+
+        const length =
+            Math.sqrt(dx * dx + dy * dy);
+
+        dx /= length;
+        dy /= length;
+
+        player.x += dx * player.speed;
+        player.y += dy * player.speed;
+
+        player.angle =
+            Math.atan2(dy, dx);
+
+    }
+
+    player.x =
+        Math.max(20, Math.min(W - 20, player.x));
+
+    player.y =
+        Math.max(80, Math.min(H - 20, player.y));
+
+
+    if (player.invincible > 0)
+        player.invincible--;
+
+
+    /* meteors */
+
+    const meteorRate =
+        Math.max(18, 65 - level * 4);
+
+    if (gameTime % meteorRate === 0)
+        createMeteor();
+
+
+    for (let i = meteors.length - 1; i >= 0; i--) {
+
+        const m = meteors[i];
+
+        m.x += m.vx;
+        m.y += m.vy;
+        m.rotation += .03;
+
+        const distance =
+            Math.hypot(
+                m.x - player.x,
+                m.y - player.y
+            );
+
+        if (
+            distance <
+            m.radius + player.radius
+        ) {
+
+            if (player.invincible <= 0) {
+
+                hp -= 18;
+
+                player.invincible = 60;
+
+                explode(
+                    player.x,
+                    player.y,
+                    "#00f6ff",
+                    25
+                );
+
+                combo = 1;
+
+                if (hp <= 0) {
+
+                    gameOver();
+
+                    return;
+
+                }
+
+            }
+
+            meteors.splice(i, 1);
+
+            continue;
+
+        }
+
+        if (
+            m.x < -100 ||
+            m.x > W + 100 ||
+            m.y < -100 ||
+            m.y > H + 100
+        ) {
+
+            meteors.splice(i, 1);
+
+        }
+
+    }
+
+
+    /* cores */
+
+    if (
+        gameTime % Math.max(180, 400 - level * 15)
+        === 0
+    ) {
+        createCore();
+    }
+
+
+    for (let i = cores.length - 1; i >= 0; i--) {
+
+        const c = cores[i];
+
+        c.life--;
+
+        const distance =
+            Math.hypot(
+                c.x - player.x,
+                c.y - player.y
+            );
+
+        if (distance < c.radius + player.radius) {
+
+            score += 100 * combo;
+
+            combo++;
+
+            comboTimer = 180;
+
+            hp = Math.min(100, hp + 8);
+
+            explode(
+                c.x,
+                c.y,
+                "#00ffcc",
+                20
+            );
+
+            cores.splice(i, 1);
+
+            showCombo();
+
+            continue;
+
+        }
+
+        if (c.life <= 0)
+            cores.splice(i, 1);
+
+    }
+
+
+    /* passive score */
+
+    if (gameTime % 30 === 0)
+        score += level;
+
+
+    /* combo */
+
+    if (comboTimer > 0) {
+
+        comboTimer--;
+
+    } else {
+
+        combo = 1;
+
+    }
+
+
+    /* stars */
+
+    stars.forEach(s => {
+
+        s.y += s.speed;
+
+        if (s.y > H) {
+
+            s.y = 0;
+            s.x = Math.random() * W;
+
+        }
+
+    });
+
+
+    /* particles */
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+
+        const p = particles[i];
+
+        p.x += p.vx;
+        p.y += p.vy;
+
+        p.life -= .025;
+
+        p.vx *= .98;
+        p.vy *= .98;
+
+        if (p.life <= 0)
+            particles.splice(i, 1);
+
+    }
+
+
+    updateUI();
+
+}
+
+
+/* -------------------------
+   UI
+------------------------- */
+
+function updateUI() {
+
+    document.getElementById("score").textContent =
+        score.toLocaleString();
+
+    document.getElementById("level").textContent =
+        level;
+
+    document.getElementById("best").textContent =
+        Math.max(best, score).toLocaleString();
+
+    document.getElementById("hpBar").style.width =
+        hp + "%";
+
+}
+
+
+/* -------------------------
+   COMBO
+------------------------- */
+
+function showCombo() {
+
+    const comboElement =
+        document.getElementById("combo");
+
+    document.getElementById("comboNumber")
+        .textContent = combo;
+
+    comboElement.style.opacity = "1";
+
+    clearTimeout(window.comboTimeout);
+
+    window.comboTimeout =
+        setTimeout(() => {
+
+            comboElement.style.opacity = "0";
+
+        }, 700);
+
+}
+
+
+/* -------------------------
+   GAME OVER
+------------------------- */
+
+function gameOver() {
+
+    gameRunning = false;
+
+    if (score > best) {
+
+        best = score;
+
+        localStorage.setItem(
+            "neonBest",
+            best
+        );
+
+    }
+
+    document.getElementById("best").textContent =
+        best.toLocaleString();
+
+    document.getElementById("message").classList.remove("hidden");
+
+    document.getElementById("message").innerHTML = `
+
+        <h1 style="
+            color:#ff3b81;
+            text-shadow:0 0 15px #ff3b81,
+                        0 0 40px #ff3b81;
+        ">
+            SYSTEM<br>FAILURE
+        </h1>
+
+        <p>
+            FINAL SCORE · ${score.toLocaleString()}
+            &nbsp;&nbsp;|&nbsp;&nbsp;
+            LEVEL ${level}
+        </p>
+
+        <button id="startBtn" class="btn">
+            RETRY MISSION
+        </button>
+    `;
+
+    document.getElementById("startBtn")
+        .addEventListener("click", startGame);
+
+}
+
+
+/* -------------------------
+   DRAW BACKGROUND
+------------------------- */
+
+function drawBackground() {
+
+    const gradient =
+        ctx.createRadialGradient(
+            W / 2,
+            H / 2,
+            0,
+            W / 2,
+            H / 2,
+            Math.max(W, H)
+        );
+
+    gradient.addColorStop(
+        0,
+        "#071a2c"
+    );
+
+    gradient.addColorStop(
+        1,
+        "#02040b"
+    );
+
+    ctx.fillStyle = gradient;
+
+    ctx.fillRect(0, 0, W, H);
+
+
+    /* stars */
+
+    stars.forEach(s => {
+
+        ctx.globalAlpha = s.alpha;
+
+        ctx.fillStyle = "#b8eaff";
+
+        ctx.beginPath();
+
+        ctx.arc(
+            s.x,
+            s.y,
+            s.size,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+
+    });
+
+    ctx.globalAlpha = 1;
+
+
+    /* grid */
+
+    ctx.strokeStyle =
+        "rgba(0, 246, 255, .035)";
+
+    ctx.lineWidth = 1;
+
+    const grid = 50;
+
+    for (let x = 0; x < W; x += grid) {
+
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, H);
+        ctx.stroke();
+
+    }
+
+    for (let y = 0; y < H; y += grid) {
+
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
+
+    }
+
+}
+
+
+/* -------------------------
+   DRAW PLAYER
+------------------------- */
+
+function drawPlayer() {
+
+    if (
+        player.invincible > 0 &&
+        Math.floor(player.invincible / 5) % 2 === 0
+    ) {
+        return;
+    }
+
+    ctx.save();
+
+    ctx.translate(
+        player.x,
+        player.y
+    );
+
+    ctx.rotate(player.angle);
+
+    /* glow */
+
+    ctx.shadowColor = "#00f6ff";
+    ctx.shadowBlur = 25;
+
+    ctx.fillStyle = "#00f6ff";
+
+    ctx.beginPath();
+
+    ctx.moveTo(22, 0);
+    ctx.lineTo(-15, -11);
+    ctx.lineTo(-9, 0);
+    ctx.lineTo(-15, 11);
+
+    ctx.closePath();
+
+    ctx.fill();
+
+
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = "#06121f";
+
+    ctx.beginPath();
+
+    ctx.moveTo(14, 0);
+    ctx.lineTo(-8, -6);
+    ctx.lineTo(-5, 0);
+    ctx.lineTo(-8, 6);
+
+    ctx.closePath();
+
+    ctx.fill();
+
+
+    /* engine */
+
+    ctx.fillStyle = "#ff3b81";
+
+    ctx.shadowColor = "#ff3b81";
+    ctx.shadowBlur = 15;
+
+    ctx.beginPath();
+
+    ctx.arc(
+        -12,
+        0,
+        4 + Math.random() * 3,
+        0,
+        Math.PI * 2
+    );
+
+    ctx.fill();
+
+    ctx.restore();
+
+}
+
+
+/* -------------------------
+   DRAW METEOR
+------------------------- */
+
+function drawMeteor(m) {
+
+    ctx.save();
+
+    ctx.translate(m.x, m.y);
+
+    ctx.rotate(m.rotation);
+
+    ctx.shadowColor = m.color;
+    ctx.shadowBlur = 18;
+
+    ctx.fillStyle = m.color;
+
+    ctx.beginPath();
+
+    for (let i = 0; i < 8; i++) {
+
+        const angle =
+            i / 8 * Math.PI * 2;
+
+        const r =
+            m.radius *
+            (0.75 + Math.random() * .3);
+
+        const x =
+            Math.cos(angle) * r;
+
+        const y =
+            Math.sin(angle) * r;
+
+        if (i === 0)
+            ctx.moveTo(x, y);
+        else
+            ctx.lineTo(x, y);
+
+    }
+
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+
+}
+
+
+/* -------------------------
+   DRAW CORE
+------------------------- */
+
+function drawCore(c) {
+
+    const pulse =
+        1 + Math.sin(gameTime * .1) * .2;
+
+    ctx.save();
+
+    ctx.translate(c.x, c.y);
+
+    ctx.scale(pulse, pulse);
+
+    ctx.shadowColor = "#00ffcc";
+    ctx.shadowBlur = 25;
+
+    ctx.fillStyle = "#00ffcc";
+
+    ctx.rotate(Math.PI / 4);
+
+    ctx.fillRect(
+        -7,
+        -7,
+        14,
+        14
+    );
+
+    ctx.restore();
+
+}
+
+
+/* -------------------------
+   DRAW PARTICLES
+------------------------- */
+
+function drawParticles() {
+
+    particles.forEach(p => {
+
+        ctx.globalAlpha = p.life;
+
+        ctx.fillStyle = p.color;
+
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 10;
+
+        ctx.beginPath();
+
+        ctx.arc(
+            p.x,
+            p.y,
+            p.size,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+
+    });
+
+    ctx.globalAlpha = 1;
+
+    ctx.shadowBlur = 0;
+
+}
+
+
+/* -------------------------
+   RENDER
+------------------------- */
+
+function draw() {
+
+    drawBackground();
+
+    cores.forEach(drawCore);
+
+    meteors.forEach(drawMeteor);
+
+    drawParticles();
+
+    if (gameRunning)
+        drawPlayer();
+
+}
+
+
+/* -------------------------
+   LOOP
+------------------------- */
+
+function loop() {
+
+    update();
+
+    draw();
+
+    requestAnimationFrame(loop);
+
+}
+
+createStars();
+
+loop();
+
+</script>
+
+</body>
+</html>
